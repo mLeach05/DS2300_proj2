@@ -33,7 +33,7 @@ DOC_INSTANCE = "crime-docdb"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
 LISTINGS_URL = "https://data.insideairbnb.com/united-states/ma/boston/2026-09-19/data/listings.csv.gz"
 NEIGHBOURHOODS_URL = "https://data.insideairbnb.com/united-states/ma/boston/2026-09-19/visualisations/neighbourhoods.geojson"
-CRIME_URL = "https://data.boston.gov/dataset/6220d948-eae2-4e4b-8723-2dc8e67722a3/resource/313e56df-6d77-49d2-9c49-ee411f10cf58/download/tmpdfeo3qy2.csv"
+CRIME_URL = "https://data.boston.gov/dataset/6220d948-eae2-4e4b-8723-2dc8e67722a3/resource/b973d8cb-eeb2-4e7e-99da-c92938efc9c0/download/tmpimcoyz_7.csv"
 
 
 def log(message):
@@ -173,7 +173,7 @@ def ensure_docdb_cluster():
 def connect_mongo(cluster):
     """Connect as the master user, waiting for the cluster to answer a ping."""
     client = pymongo.MongoClient(
-        host=cluster["Endpoint"],
+        host=f"floci-aws-docdb-{DOC_INSTANCE}",
         port=cluster["Port"],
         username=MASTER_USER,
         password=MASTER_PASSWORD,

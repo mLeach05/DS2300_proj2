@@ -70,7 +70,7 @@ def extract_table(spark, url, table):
 def extract_neighbourhoods():
     """DocumentDB -> S3: every document as a JSON list."""
     cluster = boto3.client("docdb").describe_db_clusters(DBClusterIdentifier=DOC_INSTANCE)["DBClusters"][0]
-    client = pymongo.MongoClient(host=cluster["Endpoint"], port=cluster["Port"],
+    client = pymongo.MongoClient(host="floci-aws-docdb-crime-docdb", port=cluster["Port"],
                                  username=MASTER_USER, password=MASTER_PASSWORD)
     collection = client[DB_NAME]["neighbourhoods"]
     docs = list(collection.find({}, {"_id": 0}))   # leave out Mongo's _id
