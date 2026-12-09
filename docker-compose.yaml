@@ -54,6 +54,8 @@ services:
       # Creates the bucket and the Glue database so Spark has somewhere to
       # write. Runs here because the Floci image has no AWS CLI.
       - ./init:/opt/init:ro
+      # PySpark ETL jobs: `spark-submit /home/iceberg/jobs/<job>.py`.
+      - ./jobs:/home/iceberg/jobs
     command: ["sh", "-c", "/opt/init/01-bootstrap-lake.sh && exec /bin/notebook"]
     environment:
       # 12 digits, so Floci resolves this to account 000000000000 — the value
@@ -70,6 +72,45 @@ services:
     ports:
       - 8888:8888    # Jupyter
       - 4040:4040    # Spark driver UI
+  # Creates the RDS instance and document db and loads data. Safe to rerun: existing instance, data, and objects are
+  # left alone.
+  loadgen:
+    build: loadgen/
+    container_name: loadgen
+    init: true
+    networks:
+      lakehouse_net:
+    depends_on:
+      floci:
+        condition: service_healthy
+    volumes:
+      - ./data:/app/data
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
+
+  # Step 3: copies every source dataset into s3://boston/raw/<dataset>/<date>/,
+  # then exits. Built from the Spark image, which has the libraries it needs.
+  extract:
+    build: spark/
+    container_name: extract
+    networks:
+      lakehouse_net:
+    depends_on:
+      loadgen:
+        condition: service_completed_successfully # only after the sources are loaded
+    volumes:
+      - ./jobs:/home/iceberg/jobs
+    command: ["spark-submit", "/home/iceberg/jobs/db_to_s3.py"]
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
 
 networks:
   lakehouse_net:

@@ -6,3 +6,6 @@ jupyterlab==4.2.5
 pyiceberg[pyarrow,duckdb,pandas,rest-sigv4]==0.12.0
 # Python SDK for the emulated AWS APIs (e.g. running Athena queries).
 boto3==1.35.36
+# MongoDB client, to read the neighbourhoods collection from DocumentDB.
+# 4.18.3 is the newest release for this image's Python 3.10 (4.19+ needs 3.11).
+pymongo==4.18.3

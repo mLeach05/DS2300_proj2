@@ -1,63 +1,77 @@
-"""Create OneShop's source systems on Floci and fill them with mock data.
+"""Create the project's source systems on Floci and load the raw data into them.
 
-- Amazon RDS for PostgreSQL instance `oneshop-db`, database `oneshop`: the
-  users, items, and purchases tables, plus a read-only `etluser` login.
-- S3 bucket `oneshop-pageviews`: website page-view events as JSON Lines, one
-  object per hour under yyyy/mm/dd/hh/ (the layout Kinesis Data Firehose uses).
+- data/: listings.csv, crime.csv, neighbourhoods.geojson. Any file that is
+  missing is downloaded once (listings comes as .gz and is unzipped).
+- Amazon RDS for PostgreSQL instance `airbnb-db`, database `airbnb`: the
+  listings and crime tables, plus a read-only `etluser` login.
+- Amazon DocumentDB cluster `crime-docdb`: database `airbnb`, collection
+  `neighbourhoods`, one document per GeoJSON feature.
 
-The data carries a few deliberate defects for the silver layer to handle:
-missing and malformed emails, negative item prices, lowercase categories, and
-page views of pages that are not items.
-
-Safe to rerun: an existing instance, populated tables, or a non-empty bucket
-is left as it is.
+Safe to rerun: files that exist are not downloaded again, and tables or
+collections that already have data are not loaded again.
 """
 
+import gzip
 import json
-import random
+import os
+import shutil
 import time
-from collections import defaultdict
-from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import boto3
 import psycopg
+import pymongo
+import requests
 from botocore.exceptions import ClientError
-from faker import Faker
 
-DB_INSTANCE = "oneshop-db"
-DB_NAME = "oneshop"
+DB_INSTANCE = "airbnb-db"
+DB_NAME = "airbnb"
 MASTER_USER = "postgresuser"
 MASTER_PASSWORD = "postgrespw"
-BUCKET = "oneshop-pageviews"
+DOC_INSTANCE = "crime-docdb"
 
-N_USERS = 10_000
-N_ITEMS = 1_000
-N_PURCHASES = 20_000
-N_PAGEVIEWS = 20_000
-USER_HISTORY_DAYS = 90  # users signed up over the last 90 days
-ACTIVITY_DAYS = 7  # purchases and page views cover the last 7 days
-
-CATEGORIES = ["electronics", "books", "home", "garden", "toys", "sports", "beauty", "grocery", "clothing", "office"]
-ADJECTIVES = ["Classic", "Smart", "Compact", "Deluxe", "Eco", "Portable", "Premium", "Rustic", "Ultra", "Vintage"]
-NOUNS = ["Lamp", "Backpack", "Blender", "Notebook", "Speaker", "Kettle", "Chair", "Puzzle", "Jacket", "Planter",
-         "Headphones", "Mug", "Racket", "Serum", "Desk", "Novel", "Drone", "Candle", "Sneakers", "Toaster"]
-CHANNELS = ["web", "mobile_app", "email", "social"]
-CHANNEL_WEIGHTS = [50, 30, 10, 10]
-NON_ITEM_PAGES = ["/", "/cart", "/checkout", "/search", "/account"]
-
-rng = random.Random(4300)
-Faker.seed(4300)
-fake = Faker()
-# Postgres TIMESTAMP columns hold naive UTC.
-NOW = datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
+LISTINGS_URL = "https://data.insideairbnb.com/united-states/ma/boston/2026-09-19/data/listings.csv.gz"
+NEIGHBOURHOODS_URL = "https://data.insideairbnb.com/united-states/ma/boston/2026-09-19/visualisations/neighbourhoods.geojson"
+CRIME_URL = "https://data.boston.gov/dataset/6220d948-eae2-4e4b-8723-2dc8e67722a3/resource/313e56df-6d77-49d2-9c49-ee411f10cf58/download/tmpdfeo3qy2.csv"
 
 
 def log(message):
     print(f"[loadgen] {message}")
 
 
-def ensure_rds_instance():
+def download(url, path):
+    """Download url to path, unless the file is already there."""
+    if path.exists():
+        log(f"{path.name} already present")
+        return
+    log(f"downloading {path.name}")
+    with requests.get(url, stream=True, timeout=300) as response:
+        response.raise_for_status()
+        with open(path, "wb") as f:
+            for chunk in response.iter_content(chunk_size=1024 * 1024):
+                f.write(chunk)
+
+
+def ensure_data_files():
+    """Make sure data/ has listings.csv, crime.csv and neighbourhoods.geojson."""
+    DATA_DIR.mkdir(parents=True, exist_ok=True)
+    download(CRIME_URL, DATA_DIR / "crime.csv")
+    download(NEIGHBOURHOODS_URL, DATA_DIR / "neighbourhoods.geojson")
+
+    listings = DATA_DIR / "listings.csv"
+    if listings.exists():
+        log("listings.csv already present")
+        return
+    gz = DATA_DIR / "listings.csv.gz"
+    download(LISTINGS_URL, gz)
+    with gzip.open(gz, "rb") as src, open(listings, "wb") as dst:
+        shutil.copyfileobj(src, dst)
+    gz.unlink()
+    log("unzipped listings.csv")
+
+
+def ensure_pg_rds_instance():
     """Create the RDS instance if needed and return its endpoint once it is available."""
     rds = boto3.client("rds")
     try:
@@ -104,123 +118,100 @@ def connect(endpoint):
             time.sleep(2)
 
 
-def random_time(days, end=NOW):
-    return end - timedelta(seconds=rng.uniform(0, days * 86_400))
+def count_rows(cur, table):
+    cur.execute(f"SELECT count(*) FROM {table}")
+    return cur.fetchone()[0]
 
 
-def user_rows():
-    for _ in range(N_USERS):
-        first, last = fake.first_name(), fake.last_name()
-        roll = rng.random()
-        if roll < 0.03:
-            email = None
-        elif roll < 0.06:
-            # Malformed: no domain, no @, or no top-level domain.
-            local = f"{first}.{last}".lower()
-            email = rng.choice([f"{local}@", f"{local}.example.com", f"{local}@example"])
-        else:
-            email = fake.email()
-        created = random_time(USER_HISTORY_DAYS)
-        yield first, last, email, created, created + timedelta(days=rng.uniform(0, 3))
-
-
-def item_rows():
-    for _ in range(N_ITEMS):
-        price = round(rng.uniform(2, 500), 2)
-        if rng.random() < 0.01:
-            price = -price  # data-entry error the silver layer clamps to 0
-        created = random_time(365)
-        yield (
-            f"{rng.choice(ADJECTIVES)} {rng.choice(NOUNS)}",
-            rng.choice(CATEGORIES),
-            price,
-            rng.randint(0, 500),
-            created,
-            created + timedelta(days=rng.uniform(0, 30)),
-        )
-
-
-def purchase_rows(item_prices):
-    for _ in range(N_PURCHASES):
-        item_id = rng.randint(1, N_ITEMS)
-        created = random_time(ACTIVITY_DAYS)
-        yield (
-            rng.randint(1, N_USERS),
-            item_id,
-            rng.randint(1, 5),
-            abs(item_prices[item_id]),  # unit price at the time of purchase
-            created,
-            created + timedelta(minutes=rng.uniform(0, 120)),
-        )
-
-
-def copy_rows(cur, table, columns, rows):
-    with cur.copy(f"COPY {table} ({', '.join(columns)}) FROM STDIN") as copy:
-        for row in rows:
-            copy.write_row(row)
+def load_csv(cur, table, path):
+    """COPY a CSV file into an empty table. Skip the table if it already has rows."""
+    if count_rows(cur, table) > 0:
+        log(f"{table} already loaded")
+        return
+    # newline="" keeps line breaks inside fields exactly as they are (\r\n stays \r\n).
+    with open(path, encoding="utf-8", newline="") as f:
+        with cur.copy(f"COPY {table} FROM STDIN (FORMAT csv, HEADER true)") as copy:
+            while chunk := f.read(1024 * 1024):
+                copy.write(chunk)
+    log(f"loaded {path.name} into {table}")
 
 
 def populate_postgres(conn):
     with conn.cursor() as cur:
         cur.execute(Path(__file__).with_name("bootstrap.sql").read_text())
-        cur.execute("SELECT count(*) FROM users")
-        if cur.fetchone()[0] > 0:
-            log("Postgres tables already populated")
-            return
-
-        items = list(item_rows())
-        copy_rows(cur, "users", ["first_name", "last_name", "email", "created_at", "updated_at"], user_rows())
-        copy_rows(cur, "items", ["name", "category", "price", "inventory", "created_at", "updated_at"], items)
-        # SERIAL ids start at 1 in insert order.
-        item_prices = {i: row[2] for i, row in enumerate(items, start=1)}
-        copy_rows(
-            cur,
-            "purchases",
-            ["user_id", "item_id", "quantity", "purchase_price", "created_at", "updated_at"],
-            purchase_rows(item_prices),
-        )
-        log(f"loaded {N_USERS} users, {N_ITEMS} items, {N_PURCHASES} purchases into Postgres")
+        load_csv(cur, "listings", DATA_DIR / "listings.csv")
+        load_csv(cur, "crime", DATA_DIR / "crime.csv")
+        log(f"baseline: listings = {count_rows(cur, 'listings')} rows")
+        log(f"baseline: crime = {count_rows(cur, 'crime')} rows")
 
 
-def populate_pageviews():
-    s3 = boto3.client("s3")
+def ensure_docdb_cluster():
+    """Create the DocumentDB (MongoDB-compatible) cluster if needed and return it once available."""
+    docdb = boto3.client("docdb")
     try:
-        s3.head_bucket(Bucket=BUCKET)
-    except ClientError:
-        s3.create_bucket(Bucket=BUCKET)
-        log(f"created s3://{BUCKET}")
-    if s3.list_objects_v2(Bucket=BUCKET, MaxKeys=1)["KeyCount"] > 0:
-        log(f"s3://{BUCKET} already has events")
-        return
-
-    rng.seed(4301)  # same events whether or not Postgres was populated in this run
-    by_hour = defaultdict(list)
-    for _ in range(N_PAGEVIEWS):
-        received = random_time(ACTIVITY_DAYS)
-        url = f"/products/{rng.randint(1, N_ITEMS)}" if rng.random() < 0.85 else rng.choice(NON_ITEM_PAGES)
-        event = {
-            "user_id": rng.randint(1, N_USERS),
-            "url": url,
-            "channel": rng.choices(CHANNELS, CHANNEL_WEIGHTS)[0],
-            "received_at": received.strftime("%Y-%m-%dT%H:%M:%SZ"),
-        }
-        by_hour[received.replace(minute=0, second=0, microsecond=0)].append(event)
-
-    for hour, events in sorted(by_hour.items()):
-        events.sort(key=lambda e: e["received_at"])
-        s3.put_object(
-            Bucket=BUCKET,
-            Key=f"{hour:%Y/%m/%d/%H}/pageviews-{hour:%Y%m%d%H}.json",
-            Body="\n".join(json.dumps(e) for e in events).encode(),
+        docdb.create_db_cluster(
+            DBClusterIdentifier=DOC_INSTANCE,
+            Engine="docdb",
+            MasterUsername=MASTER_USER,
+            MasterUserPassword=MASTER_PASSWORD,
         )
-    log(f"wrote {N_PAGEVIEWS} page views to s3://{BUCKET} as {len(by_hour)} hourly objects")
+        log(f"creating DocumentDB cluster {DOC_INSTANCE}")
+    except ClientError as e:
+        if e.response["Error"]["Code"] not in ("DBClusterAlreadyExists", "DBClusterAlreadyExistsFault"):
+            raise
+        log(f"DocumentDB cluster {DOC_INSTANCE} exists")
+
+    while True:
+        cluster = docdb.describe_db_clusters(DBClusterIdentifier=DOC_INSTANCE)["DBClusters"][0]
+        if cluster["Status"] == "available":
+            # Unlike RDS, DocumentDB gives the host as a plain string and the port separately.
+            log(f"DocumentDB cluster available at {cluster['Endpoint']}:{cluster['Port']}")
+            return cluster
+        time.sleep(2)
+
+
+def connect_mongo(cluster):
+    """Connect as the master user, waiting for the cluster to answer a ping."""
+    client = pymongo.MongoClient(
+        host=cluster["Endpoint"],
+        port=cluster["Port"],
+        username=MASTER_USER,
+        password=MASTER_PASSWORD,
+    )
+    deadline = time.monotonic() + 120
+    while True:
+        try:
+            client.admin.command("ping")
+            return client
+        except pymongo.errors.PyMongoError:
+            if time.monotonic() > deadline:
+                raise
+            time.sleep(2)
+
+
+def populate_mongo(client):
+    """Insert each GeoJSON feature as one document. Skip if the collection already has documents."""
+    collection = client[DB_NAME]["neighbourhoods"]
+    if collection.count_documents({}) > 0:
+        log("neighbourhoods already loaded")
+    else:
+        geojson = json.loads((DATA_DIR / "neighbourhoods.geojson").read_text(encoding="utf-8"))
+        collection.insert_many(geojson["features"])
+        log("loaded neighbourhoods.geojson into neighbourhoods")
+    log(f"baseline: neighbourhoods = {collection.count_documents({})} documents")
 
 
 def main():
-    endpoint = ensure_rds_instance()
+    ensure_data_files()
+
+    endpoint = ensure_pg_rds_instance()
     with connect(endpoint) as conn:
         populate_postgres(conn)
-    populate_pageviews()
+
+    cluster = ensure_docdb_cluster()
+    with connect_mongo(cluster) as client:
+        populate_mongo(client)
+
     log("done")
 
 

@@ -12,3 +12,6 @@ __pycache__/
 
 # Instructor's worked solutions; keep out of the student repo
 notebooks/Fontenot*.ipynb
+
+# Raw source data (large; downloaded by loadgen)
+data/
