@@ -51,12 +51,18 @@ services:
       # Sample OneShop data. Same relative path on the laptop and in a
       # `docker exec` shell (which starts in /home/iceberg): data/users.csv
       - ./data:/home/iceberg/data
-      # Creates the bucket and the Glue database so Spark has somewhere to
+      # Creates the buckets and the Glue databases so Spark has somewhere to
       # write. Runs here because the Floci image has no AWS CLI.
       - ./init:/opt/init:ro
       # PySpark ETL jobs: `spark-submit /home/iceberg/jobs/<job>.py`.
       - ./jobs:/home/iceberg/jobs
     command: ["sh", "-c", "/opt/init/01-bootstrap-lake.sh && exec /bin/notebook"]
+    # Healthy once the bootstrap script has finished (it writes this file last),
+    # so extract and clean can wait for the buckets and databases to exist.
+    healthcheck:
+      test: ["CMD", "test", "-f", "/tmp/bootstrap-done"]
+      interval: 5s
+      retries: 60
     environment:
       # 12 digits, so Floci resolves this to account 000000000000 — the value
       # the Iceberg REST catalog expects as its `warehouse`.
@@ -102,9 +108,33 @@ services:
     depends_on:
       loadgen:
         condition: service_completed_successfully # only after the sources are loaded
+      spark-iceberg:
+        condition: service_healthy # bootstrap has created the boston bucket
     volumes:
       - ./jobs:/home/iceberg/jobs
     command: ["spark-submit", "/home/iceberg/jobs/db_to_s3.py"]
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
+
+  # Step 4: cleans today's raw listings extract into the silver Iceberg tables,
+  # then exits. Starts once extract has finished and the silver database exists.
+  clean:
+    build: spark/
+    container_name: clean
+    networks:
+      lakehouse_net:
+    depends_on:
+      spark-iceberg:
+        condition: service_healthy # bootstrap has created the silver database
+      extract:
+        condition: service_completed_successfully # raw/ has today's files
+    volumes:
+      - ./jobs:/home/iceberg/jobs
+    command: ["spark-submit", "/home/iceberg/jobs/clean_listings.py"]
     environment:
       - AWS_ACCESS_KEY_ID=000000000000
       - AWS_SECRET_ACCESS_KEY=test
