@@ -142,5 +142,44 @@ services:
       - AWS_DEFAULT_REGION=us-east-1
       - AWS_ENDPOINT_URL=http://floci:4566
 
+  # Step 4: cleans the raw crime and neighbourhoods extracts into silver, then exits.
+  # Runs after clean rather than beside it, so only one Spark job runs at a time.
+  clean-crime:
+    build: spark/
+    container_name: clean-crime
+    networks:
+      lakehouse_net:
+    depends_on:
+      clean:
+        condition: service_completed_successfully
+    volumes:
+      - ./jobs:/home/iceberg/jobs
+    command: ["spark-submit", "/home/iceberg/jobs/raw_to_silver.py"]
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
+
+  # Step 5: joins the silver tables and builds the gold tables, then exits.
+  gold:
+    build: spark/
+    container_name: gold
+    networks:
+      lakehouse_net:
+    depends_on:
+      clean-crime:
+        condition: service_completed_successfully # every silver table exists
+    volumes:
+      - ./jobs:/home/iceberg/jobs
+    command: ["spark-submit", "/home/iceberg/jobs/silver_to_gold.py"]
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
+
 networks:
   lakehouse_net:

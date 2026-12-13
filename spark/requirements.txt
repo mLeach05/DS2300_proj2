@@ -9,3 +9,7 @@ boto3==1.35.36
 # MongoDB client, to read the neighbourhoods collection from DocumentDB.
 # 4.18.3 is the newest release for this image's Python 3.10 (4.19+ needs 3.11).
 pymongo==4.18.3
+# Point-in-polygon test that places each crime in a neighbourhood
+shapely==2.0.6
+# for getting area of each neighbourhood polygon in km2
+pyproj==3.6.1

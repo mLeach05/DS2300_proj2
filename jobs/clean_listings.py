@@ -11,12 +11,15 @@ silver.listing_amenities      one row per (listing, amenity)
 """
 
 import sys
+import unicodedata
 from datetime import date
 
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
-    col, datediff, explode, from_json, lower, posexplode, regexp_extract, regexp_replace, to_date, translate, trim, when,
+    col, datediff, explode, from_json, lower, posexplode, regexp_extract, regexp_replace, to_date, translate, trim, udf,
+    when,
 )
+from pyspark.sql.types import StringType
 
 BUCKET = "boston"
 DATASET = "listings"
@@ -41,6 +44,19 @@ quote STRUCT<
     raw_price_line_items ARRAY<STRUCT<amount STRING, item_type STRING, description STRING, price_string STRING>>
 >
 """
+
+
+# StringType(), not "string": Spark needs a running session to parse a type string, and
+# this decorator runs at import, before main() creates the session.
+@udf(StringType())
+def norm_key(s):
+    """Normalize a join key: drop accents, trim and collapse spaces, uppercase.
+    Same function as in raw_to_silver.py, so listings match silver.neighbourhoods."""
+    if s is None:
+        return None
+    s = unicodedata.normalize("NFKD", s)
+    s = "".join(ch for ch in s if not unicodedata.combining(ch))
+    return " ".join(s.split()).upper() or None
 
 
 def raw_path(day):
@@ -98,6 +114,7 @@ def clean_listings(raw):
 
         #location (raw neighborhood is empty across all rows, so using cleaned one )
         col("neighbourhood_cleansed").alias("neighbourhood"),
+        norm_key(col("neighbourhood_cleansed")).alias("neighbourhood_key"),  # join key to silver.neighbourhoods
         col("latitude").cast("double").alias("latitude"),
         col("longitude").cast("double").alias("longitude"),
 
