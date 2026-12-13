@@ -1,0 +1,4 @@
+crime_tier  n_neighbourhoods  avg_crimes_per_km2  avg_rating  avg_location_score
+1           8                 118.0               4.769       4.802             
+2           8                 281.8               4.767       4.828             
+3           8                 808.4               4.728       4.772             

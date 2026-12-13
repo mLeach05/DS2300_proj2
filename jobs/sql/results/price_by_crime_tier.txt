@@ -1,0 +1,4 @@
+crime_tier  n_neighbourhoods  avg_crimes_per_km2  avg_median_price  avg_median_price_entire_home
+1           8                 118.0               245.8             290.7                       
+2           8                 281.8               276.59            315.71                      
+3           8                 808.4               258.87            306.06                      

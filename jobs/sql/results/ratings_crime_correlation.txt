@@ -1,0 +1,2 @@
+n_neighbourhoods  r_rating  r_location  r_value  r_cleanliness
+24                -0.25     0.18        -0.22    -0.17        

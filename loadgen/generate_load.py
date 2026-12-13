@@ -11,6 +11,7 @@ Safe to rerun: files that exist are not downloaded again, and tables or
 collections that already have data are not loaded again.
 """
 
+import csv
 import gzip
 import json
 import os
@@ -33,7 +34,7 @@ DOC_INSTANCE = "crime-docdb"
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/app/data"))
 LISTINGS_URL = "https://data.insideairbnb.com/united-states/ma/boston/2026-09-19/data/listings.csv.gz"
 NEIGHBOURHOODS_URL = "https://data.insideairbnb.com/united-states/ma/boston/2026-09-19/visualisations/neighbourhoods.geojson"
-CRIME_URL = "https://data.boston.gov/dataset/6220d948-eae2-4e4b-8723-2dc8e67722a3/resource/b973d8cb-eeb2-4e7e-99da-c92938efc9c0/download/tmpimcoyz_7.csv"
+CRIME_URL = "https://data.boston.gov/datastore/dump/b973d8cb-eeb2-4e7e-99da-c92938efc9c0?bom=True"
 
 
 def log(message):
@@ -53,10 +54,24 @@ def download(url, path):
                 f.write(chunk)
 
 
+def download_crime(path):
+    if path.exists():
+        log(f"{path.name} already present")
+        return
+    raw = DATA_DIR / "crime_raw.csv"
+    download(CRIME_URL, raw)
+    with open(raw, encoding="utf-8-sig", newline="") as src, open(path, "w", encoding="utf-8", newline="") as dst:
+        writer = csv.writer(dst)
+        for row in csv.reader(src):
+            writer.writerow(row[1:])
+    raw.unlink()
+    log(f"wrote {path.name} without the _id column")
+
+
 def ensure_data_files():
     """Make sure data/ has listings.csv, crime.csv and neighbourhoods.geojson."""
     DATA_DIR.mkdir(parents=True, exist_ok=True)
-    download(CRIME_URL, DATA_DIR / "crime.csv")
+    download_crime(DATA_DIR / "crime.csv")
     download(NEIGHBOURHOODS_URL, DATA_DIR / "neighbourhoods.geojson")
 
     listings = DATA_DIR / "listings.csv"
