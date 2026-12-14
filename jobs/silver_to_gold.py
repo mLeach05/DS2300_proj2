@@ -2,8 +2,8 @@
 
     spark-submit /home/iceberg/jobs/silver_to_gold.py
 
-Writes silver.crime_located (every crime with the neighbourhood its coordinates fall in)
-and gold.neighbourhood_summary: one row per Boston neighbourhood with its listing counts,
+Places every crime in the neighbourhood its coordinates fall in (in memory, not saved),
+then writes gold.neighbourhood_summary: one row per Boston neighbourhood with its listing counts,
 prices and review scores, and its crime over the 12 months before the listings scrape.
 Join and row counts print at the end.
 """
@@ -79,9 +79,9 @@ def locate(x, y):
     return next((k for k, g in bc.value if g.contains(pt)), None)
 
 
-save(C.withColumn("neighbourhood_key", locate("lon", "lat")).withColumn("offense_category", offense_category),
-     "silver.crime_located")
-CL = spark.table("silver.crime_located")
+# Kept in memory only, not written to the lake: the gold table is its only use.
+# cache() so the UDF runs once, not once per count below.
+CL = C.withColumn("neighbourhood_key", locate("lon", "lat")).withColumn("offense_category", offense_category).cache()
 
 # ------------------------------------------------------------- 5b. rows that do not join
 report["crime rows with no usable coordinates"] = CL.filter("lat is null").count()

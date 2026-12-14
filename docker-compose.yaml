@@ -203,5 +203,28 @@ services:
       - AWS_ENDPOINT_URL=http://floci:4566
       - PYTHONUNBUFFERED=1   # print progress as it happens, not when the script exits
 
+  # Verification: counts rows at every stage, reruns the Step 3 extract, checks keys and
+  # joins, lists the Glue tables and Athena saved queries, and writes them all to
+  # jobs/verification_results.txt, then exits (code 1 if a check fails).
+  verify:
+    build: spark/
+    container_name: verify
+    networks:
+      lakehouse_net:
+    depends_on:
+      serve:
+        condition: service_completed_successfully # saved queries and result files exist
+    volumes:
+      - ./jobs:/home/iceberg/jobs
+      - ./data:/home/iceberg/data   # the source files, to count their rows
+    command: ["spark-submit", "/home/iceberg/jobs/verification.py"]
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
+      - PYTHONUNBUFFERED=1
+
 networks:
   lakehouse_net:
