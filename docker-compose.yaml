@@ -181,5 +181,27 @@ services:
       - AWS_DEFAULT_REGION=us-east-1
       - AWS_ENDPOINT_URL=http://floci:4566
 
+  # Step 7: saves each jobs/sql/*.sql file as an Athena saved query, runs it against
+  # the gold database, and writes its results to jobs/sql/results/, then exits.
+  # Plain Python (boto3), no Spark; built from the Spark image, which has boto3.
+  serve:
+    build: spark/
+    container_name: serve
+    networks:
+      lakehouse_net:
+    depends_on:
+      gold:
+        condition: service_completed_successfully # gold.neighbourhood_summary exists
+    volumes:
+      - ./jobs:/home/iceberg/jobs
+    command: ["python3", "/home/iceberg/jobs/athena_serve.py"]
+    environment:
+      - AWS_ACCESS_KEY_ID=000000000000
+      - AWS_SECRET_ACCESS_KEY=test
+      - AWS_REGION=us-east-1
+      - AWS_DEFAULT_REGION=us-east-1
+      - AWS_ENDPOINT_URL=http://floci:4566
+      - PYTHONUNBUFFERED=1   # print progress as it happens, not when the script exits
+
 networks:
   lakehouse_net:
