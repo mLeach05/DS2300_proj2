@@ -1,0 +1,286 @@
+Pipeline verification, run 2026-12-14 20:43 UTC
+
+===== checks: 62 passed, 0 failed =====
+check                                                                        expected                            actual                              result
+listings rerun: rows in the raw S3 file unchanged                            4,368                               4,368                               PASS
+listings rerun: manifest row_count unchanged                                 4,368                               4,368                               PASS
+listings rerun: folder holds only the data file and manifest                 listings.parquet, manifest.json     listings.parquet, manifest.json     PASS
+crime rerun: rows in the raw S3 file unchanged                               318,493                             318,493                             PASS
+crime rerun: manifest row_count unchanged                                    318,493                             318,493                             PASS
+crime rerun: folder holds only the data file and manifest                    crime.parquet, manifest.json        crime.parquet, manifest.json        PASS
+neighbourhoods rerun: rows in the raw S3 file unchanged                      26                                  26                                  PASS
+neighbourhoods rerun: manifest row_count unchanged                           26                                  26                                  PASS
+neighbourhoods rerun: folder holds only the data file and manifest           manifest.json, neighbourhoods.json  manifest.json, neighbourhoods.json  PASS
+silver.listings: null primary key                                            0                                   0                                   PASS
+silver.listings: duplicate primary keys                                      0                                   0                                   PASS
+silver.listings: null join key                                               0                                   0                                   PASS
+silver.listings: join keys not normalized                                    0                                   0                                   PASS
+silver.listing_price_items: null primary key                                 0                                   0                                   PASS
+silver.listing_price_items: duplicate primary keys                           0                                   0                                   PASS
+silver.listing_price_items: null join key                                    0                                   0                                   PASS
+silver.listing_price_items: listing_id not in silver.listings                0                                   0                                   PASS
+silver.listing_amenities: null primary key                                   0                                   0                                   PASS
+silver.listing_amenities: duplicate primary keys                             0                                   0                                   PASS
+silver.listing_amenities: null join key                                      0                                   0                                   PASS
+silver.listing_amenities: listing_id not in silver.listings                  0                                   0                                   PASS
+silver.crime: null primary key                                               0                                   0                                   PASS
+silver.crime: duplicate primary keys                                         0                                   0                                   PASS
+silver.neighbourhoods: null primary key                                      0                                   0                                   PASS
+silver.neighbourhoods: duplicate primary keys                                0                                   0                                   PASS
+silver.neighbourhoods: null join key                                         0                                   0                                   PASS
+silver.neighbourhoods: join keys not normalized                              0                                   0                                   PASS
+gold.neighbourhood_summary: null primary key                                 0                                   0                                   PASS
+gold.neighbourhood_summary: duplicate primary keys                           0                                   0                                   PASS
+gold.neighbourhood_summary: null join key                                    0                                   0                                   PASS
+gold.neighbourhood_summary: join keys not normalized                         0                                   0                                   PASS
+listings: source rows = rows in data/listings.csv                            4,368                               4,368                               PASS
+listings: raw S3 file rows = source rows                                     4,368                               4,368                               PASS
+listings: manifest row_count = rows in the raw S3 file                       4,368                               4,368                               PASS
+listings: manifest source_row_count = source rows                            4,368                               4,368                               PASS
+crime: source rows = rows in data/crime.csv                                  318,493                             318,493                             PASS
+crime: raw S3 file rows = source rows                                        318,493                             318,493                             PASS
+crime: manifest row_count = rows in the raw S3 file                          318,493                             318,493                             PASS
+crime: manifest source_row_count = source rows                               318,493                             318,493                             PASS
+neighbourhoods: source rows = rows in data/neighbourhoods.geojson            26                                  26                                  PASS
+neighbourhoods: raw S3 file rows = source rows                               26                                  26                                  PASS
+neighbourhoods: manifest row_count = rows in the raw S3 file                 26                                  26                                  PASS
+neighbourhoods: manifest source_row_count = source rows                      26                                  26                                  PASS
+silver.listings rows = distinct listing ids in the raw file                  4,368                               4,368                               PASS
+silver.neighbourhoods rows = raw neighbourhoods rows                         26                                  26                                  PASS
+gold rows = silver.neighbourhoods rows                                       26                                  26                                  PASS
+glue has silver.listings                                                     True                                True                                PASS
+glue has silver.listing_price_items                                          True                                True                                PASS
+glue has silver.listing_amenities                                            True                                True                                PASS
+glue has silver.crime                                                        True                                True                                PASS
+glue has silver.neighbourhoods                                               True                                True                                PASS
+glue has gold.neighbourhood_summary                                          True                                True                                PASS
+athena saved query price_by_crime_tier exists                                True                                True                                PASS
+sql/results/price_by_crime_tier.txt has a header and at least one row        True                                True                                PASS
+athena saved query price_crime_correlation exists                            True                                True                                PASS
+sql/results/price_crime_correlation.txt has a header and at least one row    True                                True                                PASS
+athena saved query ratings_by_crime_tier exists                              True                                True                                PASS
+sql/results/ratings_by_crime_tier.txt has a header and at least one row      True                                True                                PASS
+athena saved query ratings_crime_correlation exists                          True                                True                                PASS
+sql/results/ratings_crime_correlation.txt has a header and at least one row  True                                True                                PASS
+listings: neighbourhood_key not in silver.neighbourhoods                     0                                   0                                   PASS
+gold sum(n_listings) = silver.listings rows minus unmatched listings         4,368                               4,368                               PASS
+
+===== row counts at each stage =====
+dataset         stage             location                                                       rows
+listings        1 file            data/listings.csv                                              4,368
+listings        2 source          RDS Postgres airbnb.listings                                   4,368
+listings        3 raw (S3 file)   s3://boston/raw/listings/2026-12-14/listings.parquet           4,368
+listings        3 raw (manifest)  s3://boston/raw/listings/2026-12-14/manifest.json              4,368
+crime           1 file            data/crime.csv                                                 318,493
+crime           2 source          RDS Postgres airbnb.crime                                      318,493
+crime           3 raw (S3 file)   s3://boston/raw/crime/2026-12-14/crime.parquet                 318,493
+crime           3 raw (manifest)  s3://boston/raw/crime/2026-12-14/manifest.json                 318,493
+neighbourhoods  1 file            data/neighbourhoods.geojson                                    26
+neighbourhoods  2 source          DocumentDB airbnb.neighbourhoods                               26
+neighbourhoods  3 raw (S3 file)   s3://boston/raw/neighbourhoods/2026-12-14/neighbourhoods.json  26
+neighbourhoods  3 raw (manifest)  s3://boston/raw/neighbourhoods/2026-12-14/manifest.json        26
+listings        4 silver          silver.listings                                                4,368
+listings        4 silver          silver.listing_price_items                                     10,088
+listings        4 silver          silver.listing_amenities                                       158,484
+crime           4 silver          silver.crime                                                   318,493
+neighbourhoods  4 silver          silver.neighbourhoods                                          26
+all three       5 gold            gold.neighbourhood_summary                                     26
+listings        5 gold            sum(n_listings) in gold.neighbourhood_summary                  4,368
+
+===== rerun of source -> s3 =====
+dataset         folder before                  folder after                   files after                         rows before  rows after  manifest before  manifest after  extracted_at before        extracted_at after
+listings        raw/listings/2026-12-14        raw/listings/2026-12-14        listings.parquet, manifest.json     4,368        4,368       4,368            4,368           2026-12-14T20:38:12+00:00  2026-12-14T20:42:10+00:00
+crime           raw/crime/2026-12-14           raw/crime/2026-12-14           crime.parquet, manifest.json        318,493      318,493     318,493          318,493         2026-12-14T20:38:26+00:00  2026-12-14T20:42:25+00:00
+neighbourhoods  raw/neighbourhoods/2026-12-14  raw/neighbourhoods/2026-12-14  manifest.json, neighbourhoods.json  26           26          26               26              2026-12-14T20:38:27+00:00  2026-12-14T20:42:25+00:00
+
+===== keys in silver and gold =====
+table                       primary key              join key           rows     null primary key  duplicates  null join key  join key not normalized  no parent listing
+silver.listings             id                       neighbourhood_key  4,368    0                 0           0              0                        -
+silver.listing_price_items  listing_id, line_number  listing_id         10,088   0                 0           0              -                        0
+silver.listing_amenities    listing_id, amenity      listing_id         158,484  0                 0           0              -                        0
+silver.crime                incident_number          lat, lon           318,493  0                 0           24,241         -                        -
+silver.neighbourhoods       neighbourhood_key        neighbourhood_key  26       0                 0           0              0                        -
+gold.neighbourhood_summary  neighbourhood_key        neighbourhood_key  26       0                 0           0              0                        -
+
+===== tables in glue =====
+database  table                  table type      format
+gold      neighbourhood_summary  EXTERNAL_TABLE  ICEBERG
+silver    crime                  EXTERNAL_TABLE  ICEBERG
+silver    listing_amenities      EXTERNAL_TABLE  ICEBERG
+silver    listing_price_items    EXTERNAL_TABLE  ICEBERG
+silver    listings               EXTERNAL_TABLE  ICEBERG
+silver    neighbourhoods         EXTERNAL_TABLE  ICEBERG
+
+===== athena saved queries =====
+name                       database  description
+price_by_crime_tier        gold      Price & Crime: do higher-crime neighbourhoods charge less?
+price_crime_correlation    gold      Price & Crime: strength of the link between crime density and price.
+ratings_by_crime_tier      gold      Ratings & Crime: do higher-crime neighbourhoods get lower review scores?
+ratings_crime_correlation  gold      Ratings & Crime: strength of the link between crime density and review scores.
+
+===== athena query result files =====
+query                              result file                                exists  lines
+sql/price_by_crime_tier.sql        sql/results/price_by_crime_tier.txt        True    4
+sql/price_crime_correlation.sql    sql/results/price_crime_correlation.txt    True    2
+sql/ratings_by_crime_tier.sql      sql/results/ratings_by_crime_tier.txt      True    4
+sql/ratings_crime_correlation.sql  sql/results/ratings_crime_correlation.txt  True    2
+
+===== rows that wont join to gold.neighbourhood_summary =====
+dataset         reason                                           rows
+listings        null neighbourhood_key                           0
+listings        neighbourhood_key not in silver.neighbourhoods   0
+crime           no usable coordinates                            24,241
+crime           coordinates outside every neighbourhood polygon  118
+crime           inside a neighbourhood with no listings          21
+neighbourhoods  no listings (Harbor Islands)                     1
+neighbourhoods  no crime                                         0
+
+===== column types =====
+table                       column                                        type
+silver.listings             id                                            bigint
+silver.listings             listing_url                                   string
+silver.listings             scrape_id                                     bigint
+silver.listings             last_scraped                                  date
+silver.listings             source                                        string
+silver.listings             name                                          string
+silver.listings             description                                   string
+silver.listings             picture_url                                   string
+silver.listings             host_id                                       bigint
+silver.listings             host_url                                      string
+silver.listings             host_profile_id                               bigint
+silver.listings             host_profile_url                              string
+silver.listings             host_name                                     string
+silver.listings             hosts_time_as_user_years                      int
+silver.listings             hosts_time_as_user_months                     int
+silver.listings             hosts_time_as_host_years                      int
+silver.listings             hosts_time_as_host_months                     int
+silver.listings             host_location                                 string
+silver.listings             host_about                                    string
+silver.listings             host_is_superhost                             boolean
+silver.listings             host_picture_url                              string
+silver.listings             host_listings_count                           int
+silver.listings             host_has_profile_pic                          boolean
+silver.listings             host_identity_verified                        boolean
+silver.listings             neighbourhood                                 string
+silver.listings             neighbourhood_key                             string
+silver.listings             latitude                                      double
+silver.listings             longitude                                     double
+silver.listings             property_type                                 string
+silver.listings             room_type                                     string
+silver.listings             accommodates                                  int
+silver.listings             bathrooms                                     double
+silver.listings             bathrooms_shared                              boolean
+silver.listings             bathrooms_text                                string
+silver.listings             bedrooms                                      int
+silver.listings             beds                                          int
+silver.listings             price                                         decimal(10,2)
+silver.listings             price_quote_checkin_date                      date
+silver.listings             price_quote_checkout_date                     date
+silver.listings             price_quote_nights                            int
+silver.listings             price_quote_total_price                       decimal(10,2)
+silver.listings             price_quote_price_per_night                   decimal(10,2)
+silver.listings             price_quote_raw_requested_checkin_date        date
+silver.listings             price_quote_raw_requested_checkout_date       date
+silver.listings             price_quote_raw_total_price                   decimal(10,2)
+silver.listings             price_quote_raw_price_per_night               decimal(10,2)
+silver.listings             price_quote_raw_is_available                  boolean
+silver.listings             price_quote_raw_is_monthly_priced             boolean
+silver.listings             price_quote_raw_nightly_subtotal              decimal(10,2)
+silver.listings             price_quote_raw_discount_amount               decimal(10,2)
+silver.listings             price_quote_raw_discounted_subtotal           decimal(10,2)
+silver.listings             price_quote_raw_taxes                         decimal(10,2)
+silver.listings             minimum_nights                                int
+silver.listings             maximum_nights                                int
+silver.listings             minimum_minimum_nights                        int
+silver.listings             maximum_minimum_nights                        int
+silver.listings             minimum_maximum_nights                        int
+silver.listings             maximum_maximum_nights                        int
+silver.listings             minimum_nights_avg_ntm                        double
+silver.listings             maximum_nights_avg_ntm                        double
+silver.listings             has_availability                              boolean
+silver.listings             availability_30                               int
+silver.listings             availability_60                               int
+silver.listings             availability_90                               int
+silver.listings             availability_365                              int
+silver.listings             availability_eoy                              int
+silver.listings             calendar_last_scraped                         date
+silver.listings             number_of_reviews                             int
+silver.listings             number_of_reviews_ltm                         int
+silver.listings             number_of_reviews_l30d                        int
+silver.listings             number_of_reviews_ly                          int
+silver.listings             first_review                                  date
+silver.listings             last_review                                   date
+silver.listings             review_scores_rating                          double
+silver.listings             review_scores_accuracy                        double
+silver.listings             review_scores_cleanliness                     double
+silver.listings             review_scores_checkin                         double
+silver.listings             review_scores_communication                   double
+silver.listings             review_scores_location                        double
+silver.listings             review_scores_value                           double
+silver.listings             reviews_per_month                             double
+silver.listings             estimated_occupancy_l365d                     int
+silver.listings             estimated_revenue_l365d                       decimal(12,2)
+silver.listings             license                                       string
+silver.listings             calculated_host_listings_count                int
+silver.listings             calculated_host_listings_count_entire_homes   int
+silver.listings             calculated_host_listings_count_private_rooms  int
+silver.listings             calculated_host_listings_count_shared_rooms   int
+silver.listing_price_items  listing_id                                    bigint
+silver.listing_price_items  line_number                                   int
+silver.listing_price_items  item_type                                     string
+silver.listing_price_items  description                                   string
+silver.listing_price_items  amount                                        decimal(10,2)
+silver.listing_amenities    listing_id                                    bigint
+silver.listing_amenities    amenity                                       string
+silver.crime                incident_number                               string
+silver.crime                offense_code                                  string
+silver.crime                offense_code_group                            string
+silver.crime                offense_description                           string
+silver.crime                district                                      string
+silver.crime                reporting_area                                string
+silver.crime                shooting                                      boolean
+silver.crime                occurred_on                                   timestamp
+silver.crime                year                                          int
+silver.crime                month                                         int
+silver.crime                day_of_week                                   string
+silver.crime                hour                                          int
+silver.crime                ucr_part                                      string
+silver.crime                street                                        string
+silver.crime                lat                                           double
+silver.crime                lon                                           double
+silver.neighbourhoods       neighbourhood_key                             string
+silver.neighbourhoods       neighbourhood                                 string
+silver.neighbourhoods       geometry_type                                 string
+silver.neighbourhoods       area_km2                                      double
+silver.neighbourhoods       geometry_json                                 string
+gold.neighbourhood_summary  neighbourhood_key                             string
+gold.neighbourhood_summary  neighbourhood                                 string
+gold.neighbourhood_summary  area_km2                                      double
+gold.neighbourhood_summary  n_listings                                    bigint
+gold.neighbourhood_summary  n_entire_home                                 bigint
+gold.neighbourhood_summary  n_private_room                                bigint
+gold.neighbourhood_summary  n_hotel_room                                  bigint
+gold.neighbourhood_summary  n_shared_room                                 bigint
+gold.neighbourhood_summary  median_price                                  double
+gold.neighbourhood_summary  median_price_entire_home                      double
+gold.neighbourhood_summary  median_price_private_room                     double
+gold.neighbourhood_summary  median_price_hotel_room                       double
+gold.neighbourhood_summary  median_price_shared_room                      double
+gold.neighbourhood_summary  n_rated_listings                              bigint
+gold.neighbourhood_summary  avg_review_rating                             double
+gold.neighbourhood_summary  avg_review_accuracy                           double
+gold.neighbourhood_summary  avg_review_cleanliness                        double
+gold.neighbourhood_summary  avg_review_checkin                            double
+gold.neighbourhood_summary  avg_review_communication                      double
+gold.neighbourhood_summary  avg_review_location                           double
+gold.neighbourhood_summary  avg_review_value                              double
+gold.neighbourhood_summary  crimes_12m                                    bigint
+gold.neighbourhood_summary  violent_crimes_12m                            bigint
+gold.neighbourhood_summary  theft_crimes_12m                              bigint
+gold.neighbourhood_summary  shooting_incidents_12m                        bigint
+gold.neighbourhood_summary  listings_per_km2                              double
+gold.neighbourhood_summary  crimes_per_km2                                double
+gold.neighbourhood_summary  violent_per_km2                               double
+gold.neighbourhood_summary  theft_per_km2                                 double
+gold.neighbourhood_summary  crime_window_start                            date
+gold.neighbourhood_summary  crime_window_end                              date

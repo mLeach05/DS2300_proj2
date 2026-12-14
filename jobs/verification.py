@@ -326,6 +326,7 @@ lines = [f"Pipeline verification, run {datetime.now(timezone.utc):%Y-%m-%d %H:%M
 for title, rows in sections:
     lines += [f"===== {title} =====", as_table(rows), ""]
 report = "\n".join(lines)
+OUT_FILE.parent.mkdir(parents=True, exist_ok=True)
 OUT_FILE.write_text(report)
 print(report)
 

@@ -17,5 +17,3 @@ notebooks/Fontenot*.ipynb
 data/
 # SQL Output files
 jobs/sql/results/*
-#verification output
-jobs/verification_output/*
