@@ -1,19 +1,17 @@
 """Step 4: clean the raw listings extract into the silver layer.
 
-    spark-submit /home/iceberg/jobs/clean_listings.py [YYYY-MM-DD]
+    spark-submit /home/iceberg/jobs/clean_listings.py
 
-Reads s3://boston/raw/listings/<date>/listings.parquet, written by db_to_s3.py.
-The date defaults to today; pass one to clean an earlier extract.
+Reads the latest s3://boston/raw/listings/<date>/listings.parquet, written by db_to_s3.py.
 
 silver.listings               one row per listing, typed and cleaned, quote fields flattened
 silver.listing_price_items    one row per price line item from price_quote_raw
 silver.listing_amenities      one row per (listing, amenity)
 """
 
-import sys
 import unicodedata
-from datetime import date
 
+import boto3
 from pyspark.sql import SparkSession
 from pyspark.sql.functions import (
     col, datediff, explode, from_json, lower, posexplode, regexp_extract, regexp_replace, to_date, translate, trim, udf,
@@ -22,8 +20,6 @@ from pyspark.sql.functions import (
 from pyspark.sql.types import StringType
 
 BUCKET = "boston"
-DATASET = "listings"
-TODAY = date.today().isoformat()
 
 # price_quote_raw holds one JSON object per listing: {"quote": {...}}. Only the
 # fields with data are listed; from_json skips the rest. Always null in the
@@ -59,9 +55,13 @@ def norm_key(s):
     return " ".join(s.split()).upper() or None
 
 
-def raw_path(day):
+def latest_raw_path():
+    """s3a path of the newest listings extract, as in raw_to_silver.py: date folders are ISO
+    dates, so max() is the newest. A run that crosses midnight still finds its own extract."""
+    pages = boto3.client("s3").get_paginator("list_objects_v2").paginate(Bucket=BUCKET, Prefix=f"raw/listings/")
+    keys = [o["Key"] for p in pages for o in p.get("Contents", []) if o["Key"].endswith(f"/listings.parquet")]
     # s3a://, not s3://: Spark reads plain files through Hadoop's S3A connector.
-    return f"s3a://{BUCKET}/raw/{DATASET}/{day}/{DATASET}.parquet"
+    return f"s3a://boston/{max(keys)}"
 
 
 def write(df, table):
@@ -69,7 +69,6 @@ def write(df, table):
     # after that; Iceberg keeps the old files reachable through earlier snapshots.
     df.writeTo(table).createOrReplace()
     print(f"{table}: {df.sparkSession.table(table).count()} rows")
-
 
 def clean_listings(raw):
     """cleans the listings.parquet from s3 -> cleaned iceberg table
@@ -261,7 +260,7 @@ def main():
     spark = SparkSession.builder.appName("clean-listings").getOrCreate()
     spark.sparkContext.setLogLevel("WARN")
 
-    path = f"s3a://boston/raw/listings/{TODAY}/listings.parquet"
+    path = latest_raw_path()
     raw_data = spark.read.parquet(path)
     print(f"{path}: {raw_data.count()} rows")
 

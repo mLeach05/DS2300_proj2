@@ -1,4 +1,4 @@
-Pipeline verification, run 2026-12-14 20:43 UTC
+Pipeline verification, run 2026-12-15 04:18 UTC
 
 ===== checks: 62 passed, 0 failed =====
 check                                                                        expected                            actual                              result
@@ -11,26 +11,26 @@ crime rerun: folder holds only the data file and manifest                    cri
 neighbourhoods rerun: rows in the raw S3 file unchanged                      26                                  26                                  PASS
 neighbourhoods rerun: manifest row_count unchanged                           26                                  26                                  PASS
 neighbourhoods rerun: folder holds only the data file and manifest           manifest.json, neighbourhoods.json  manifest.json, neighbourhoods.json  PASS
-silver.listings: null primary key                                            0                                   0                                   PASS
-silver.listings: duplicate primary keys                                      0                                   0                                   PASS
+silver.listings: null key                                                    0                                   0                                   PASS
+silver.listings: duplicate keys                                              0                                   0                                   PASS
 silver.listings: null join key                                               0                                   0                                   PASS
 silver.listings: join keys not normalized                                    0                                   0                                   PASS
-silver.listing_price_items: null primary key                                 0                                   0                                   PASS
-silver.listing_price_items: duplicate primary keys                           0                                   0                                   PASS
+silver.listing_price_items: null key                                         0                                   0                                   PASS
+silver.listing_price_items: duplicate keys                                   0                                   0                                   PASS
 silver.listing_price_items: null join key                                    0                                   0                                   PASS
 silver.listing_price_items: listing_id not in silver.listings                0                                   0                                   PASS
-silver.listing_amenities: null primary key                                   0                                   0                                   PASS
-silver.listing_amenities: duplicate primary keys                             0                                   0                                   PASS
+silver.listing_amenities: null key                                           0                                   0                                   PASS
+silver.listing_amenities: duplicate keys                                     0                                   0                                   PASS
 silver.listing_amenities: null join key                                      0                                   0                                   PASS
 silver.listing_amenities: listing_id not in silver.listings                  0                                   0                                   PASS
-silver.crime: null primary key                                               0                                   0                                   PASS
-silver.crime: duplicate primary keys                                         0                                   0                                   PASS
-silver.neighbourhoods: null primary key                                      0                                   0                                   PASS
-silver.neighbourhoods: duplicate primary keys                                0                                   0                                   PASS
+silver.crime: null key                                                       0                                   0                                   PASS
+silver.crime: duplicate rows (every column)                                  0                                   0                                   PASS
+silver.neighbourhoods: null key                                              0                                   0                                   PASS
+silver.neighbourhoods: duplicate keys                                        0                                   0                                   PASS
 silver.neighbourhoods: null join key                                         0                                   0                                   PASS
 silver.neighbourhoods: join keys not normalized                              0                                   0                                   PASS
-gold.neighbourhood_summary: null primary key                                 0                                   0                                   PASS
-gold.neighbourhood_summary: duplicate primary keys                           0                                   0                                   PASS
+gold.neighbourhood_summary: null key                                         0                                   0                                   PASS
+gold.neighbourhood_summary: duplicate keys                                   0                                   0                                   PASS
 gold.neighbourhood_summary: null join key                                    0                                   0                                   PASS
 gold.neighbourhood_summary: join keys not normalized                         0                                   0                                   PASS
 listings: source rows = rows in data/listings.csv                            4,368                               4,368                               PASS
@@ -69,16 +69,16 @@ gold sum(n_listings) = silver.listings rows minus unmatched listings         4,3
 dataset         stage             location                                                       rows
 listings        1 file            data/listings.csv                                              4,368
 listings        2 source          RDS Postgres airbnb.listings                                   4,368
-listings        3 raw (S3 file)   s3://boston/raw/listings/2026-12-14/listings.parquet           4,368
-listings        3 raw (manifest)  s3://boston/raw/listings/2026-12-14/manifest.json              4,368
+listings        3 raw (S3 file)   s3://boston/raw/listings/2026-12-15/listings.parquet           4,368
+listings        3 raw (manifest)  s3://boston/raw/listings/2026-12-15/manifest.json              4,368
 crime           1 file            data/crime.csv                                                 318,493
 crime           2 source          RDS Postgres airbnb.crime                                      318,493
-crime           3 raw (S3 file)   s3://boston/raw/crime/2026-12-14/crime.parquet                 318,493
-crime           3 raw (manifest)  s3://boston/raw/crime/2026-12-14/manifest.json                 318,493
+crime           3 raw (S3 file)   s3://boston/raw/crime/2026-12-15/crime.parquet                 318,493
+crime           3 raw (manifest)  s3://boston/raw/crime/2026-12-15/manifest.json                 318,493
 neighbourhoods  1 file            data/neighbourhoods.geojson                                    26
 neighbourhoods  2 source          DocumentDB airbnb.neighbourhoods                               26
-neighbourhoods  3 raw (S3 file)   s3://boston/raw/neighbourhoods/2026-12-14/neighbourhoods.json  26
-neighbourhoods  3 raw (manifest)  s3://boston/raw/neighbourhoods/2026-12-14/manifest.json        26
+neighbourhoods  3 raw (S3 file)   s3://boston/raw/neighbourhoods/2026-12-15/neighbourhoods.json  26
+neighbourhoods  3 raw (manifest)  s3://boston/raw/neighbourhoods/2026-12-15/manifest.json        26
 listings        4 silver          silver.listings                                                4,368
 listings        4 silver          silver.listing_price_items                                     10,088
 listings        4 silver          silver.listing_amenities                                       158,484
@@ -89,18 +89,22 @@ listings        5 gold            sum(n_listings) in gold.neighbourhood_summary 
 
 ===== rerun of source -> s3 =====
 dataset         folder before                  folder after                   files after                         rows before  rows after  manifest before  manifest after  extracted_at before        extracted_at after
-listings        raw/listings/2026-12-14        raw/listings/2026-12-14        listings.parquet, manifest.json     4,368        4,368       4,368            4,368           2026-12-14T20:38:12+00:00  2026-12-14T20:42:10+00:00
-crime           raw/crime/2026-12-14           raw/crime/2026-12-14           crime.parquet, manifest.json        318,493      318,493     318,493          318,493         2026-12-14T20:38:26+00:00  2026-12-14T20:42:25+00:00
-neighbourhoods  raw/neighbourhoods/2026-12-14  raw/neighbourhoods/2026-12-14  manifest.json, neighbourhoods.json  26           26          26               26              2026-12-14T20:38:27+00:00  2026-12-14T20:42:25+00:00
+listings        raw/listings/2026-12-15        raw/listings/2026-12-15        listings.parquet, manifest.json     4,368        4,368       4,368            4,368           2026-12-15T04:13:40+00:00  2026-12-15T04:17:04+00:00
+crime           raw/crime/2026-12-15           raw/crime/2026-12-15           crime.parquet, manifest.json        318,493      318,493     318,493          318,493         2026-12-15T04:13:54+00:00  2026-12-15T04:17:18+00:00
+neighbourhoods  raw/neighbourhoods/2026-12-15  raw/neighbourhoods/2026-12-15  manifest.json, neighbourhoods.json  26           26          26               26              2026-12-15T04:13:55+00:00  2026-12-15T04:17:19+00:00
 
 ===== keys in silver and gold =====
-table                       primary key              join key           rows     null primary key  duplicates  null join key  join key not normalized  no parent listing
-silver.listings             id                       neighbourhood_key  4,368    0                 0           0              0                        -
-silver.listing_price_items  listing_id, line_number  listing_id         10,088   0                 0           0              -                        0
-silver.listing_amenities    listing_id, amenity      listing_id         158,484  0                 0           0              -                        0
-silver.crime                incident_number          lat, lon           318,493  0                 0           24,241         -                        -
-silver.neighbourhoods       neighbourhood_key        neighbourhood_key  26       0                 0           0              0                        -
-gold.neighbourhood_summary  neighbourhood_key        neighbourhood_key  26       0                 0           0              0                        -
+table                       key                      duplicate on             join key           rows     null key  duplicates  null join key  join key not normalized  no parent listing
+silver.listings             id                       id                       neighbourhood_key  4,368    0         0           0              0                        -
+silver.listing_price_items  listing_id, line_number  listing_id, line_number  listing_id         10,088   0         0           0              -                        0
+silver.listing_amenities    listing_id, amenity      listing_id, amenity      listing_id         158,484  0         0           0              -                        0
+silver.crime                incident_number          every column             lat, lon           318,493  0         0           24,241         -                        -
+silver.neighbourhoods       neighbourhood_key        neighbourhood_key        neighbourhood_key  26       0         0           0              0                        -
+gold.neighbourhood_summary  neighbourhood_key        neighbourhood_key        neighbourhood_key  26       0         0           0              0                        -
+
+===== crime incident numbers (information, not a check) =====
+silver.crime rows  distinct incident_number  incident numbers on more than one row
+318,493            318,493                   0
 
 ===== tables in glue =====
 database  table                  table type      format

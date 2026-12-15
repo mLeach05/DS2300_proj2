@@ -16,6 +16,11 @@ from pyspark.sql import SparkSession
 
 DB_INSTANCE = "airbnb-db"
 DB_NAME = "airbnb"
+# Read-only Postgres login made by loadgen/bootstrap.sql: it can SELECT and nothing else,
+# so the extract cannot change the source tables.
+ETL_USER = "etluser"
+ETL_PASSWORD = "etlpassword"
+# Master login. DocumentDB has no read-only user, so the neighbourhoods extract uses it.
 MASTER_USER = "postgresuser"
 MASTER_PASSWORD = "postgrespw"
 DOC_INSTANCE = "crime-docdb"
@@ -49,15 +54,15 @@ def save(dataset, filename, body, row_count, source_count, source_system):
 
 
 def extract_table(spark, url, table):
-    """RDS Postgres -> S3: every row of the table as Parquet."""
+    """RDS Postgres -> S3: every row of the table as Parquet, read as the read-only etluser."""
     def read(query):
         return (
             spark.read.format("jdbc")
             .option("driver", "org.postgresql.Driver")
             .option("url", url)
             .option("query", query)
-            .option("user", MASTER_USER)
-            .option("password", MASTER_PASSWORD)
+            .option("user", ETL_USER)
+            .option("password", ETL_PASSWORD)
             .load()
         )
 

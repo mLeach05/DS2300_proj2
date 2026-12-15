@@ -1,4 +1,4 @@
-"""Verification for every step of the pipeline, saved to jobs/verification_results.txt.
+"""Verification for every step of the pipeline, saved to jobs/verification_output/verification_results.txt.
 
     spark-submit /home/iceberg/jobs/verification.py
 """
@@ -76,8 +76,8 @@ def postgres_rows(table):
     return (spark.read.format("jdbc")
             .option("driver", "org.postgresql.Driver")
             .option("url", JDBC_URL)
-            .option("user", db_to_s3.MASTER_USER)
-            .option("password", db_to_s3.MASTER_PASSWORD)
+            .option("user", db_to_s3.ETL_USER)
+            .option("password", db_to_s3.ETL_PASSWORD)
             .option("query", f"SELECT count(*) AS n FROM {table}")
             .load().first()["n"])
 
@@ -155,8 +155,7 @@ for d, (_, raw_file, _) in DATASETS.items():
     check(f"{d} rerun: folder holds only the data file and manifest",
           ", ".join(sorted([raw_file, "manifest.json"])), ", ".join(a["files"]))
 
-#get null count of join keys in each silver table, duplicate count of primary keys in silver
-#get null count of neighbourhood_key in gold.neighbourhood_summary
+#get null keys, duplicates and null join keys in each silver table and in gold.neighbourhood_summary
 listing_ids = L.select(F.col("id").alias("listing_id"))
 
 
@@ -177,7 +176,7 @@ def orphans(df):
     return df.join(listing_ids, "listing_id", "left_anti").count()
 
 
-# table, primary key, join key, check key normalization, child table of silver.listings
+# table, key, join key, check key normalization, child table of silver.listings
 KEYS = [
     ("silver.listings", ["id"], ["neighbourhood_key"], True, False),
     ("silver.listing_price_items", ["listing_id", "line_number"], ["listing_id"], False, True),
@@ -186,18 +185,24 @@ KEYS = [
     ("silver.neighbourhoods", ["neighbourhood_key"], ["neighbourhood_key"], True, False),
     ("gold.neighbourhood_summary", ["neighbourhood_key"], ["neighbourhood_key"], True, False),
 ]
+# Duplicates are counted on the columns the cleaning jobs drop them on. raw_to_silver.py drops crime
+# rows that repeat another row in every column: one incident_number can have several rows (one per
+# offense), so a repeated incident_number is not a duplicate. Those are counted in the "crime
+# incident numbers" section below instead of failing a check.
+WHOLE_ROW_DUPLICATES = {"silver.crime"}
 key_rows = []
-for table, pk, jk, normalized, child in KEYS:
+for table, key, jk, normalized, child in KEYS:
     df = spark.table(table)
-    null_pk = nulls(df, pk)
-    dup = dupes(df, pk)
+    whole_row = table in WHOLE_ROW_DUPLICATES
+    null_key = nulls(df, key)
+    dup = dupes(df, df.columns if whole_row else key)
     null_jk = nulls(df, jk)
     bad = not_normalized(df, jk[0]) if normalized else "-"
     orph = orphans(df) if child else "-"
-    key_rows.append([table, ", ".join(pk), ", ".join(jk),
-                     table_rows[table], null_pk, dup, null_jk, bad, orph])
-    check(f"{table}: null primary key", 0, null_pk)
-    check(f"{table}: duplicate primary keys", 0, dup)
+    key_rows.append([table, ", ".join(key), "every column" if whole_row else ", ".join(key), ", ".join(jk),
+                     table_rows[table], null_key, dup, null_jk, bad, orph])
+    check(f"{table}: null key", 0, null_key)
+    check(f"{table}: duplicate rows (every column)" if whole_row else f"{table}: duplicate keys", 0, dup)
     # crime with no coordinates is expected, it gets counted in the join section instead
     if table != "silver.crime":
         check(f"{table}: null join key", 0, null_jk)
@@ -237,10 +242,16 @@ add_section("rerun of source -> s3",
             ["dataset", "folder before", "folder after", "files after", "rows before", "rows after",
              "manifest before", "manifest after", "extracted_at before", "extracted_at after"], rerun_rows)
 
-#table with null join keys and primary key duplicates for each silver table
+#table with null keys, duplicates and null join keys for each silver and gold table
 add_section("keys in silver and gold",
-            ["table", "primary key", "join key", "rows", "null primary key", "duplicates",
+            ["table", "key", "duplicate on", "join key", "rows", "null key", "duplicates",
              "null join key", "join key not normalized", "no parent listing"], key_rows)
+
+#how often an incident_number repeats in silver.crime (reported, not checked: see WHOLE_ROW_DUPLICATES)
+incident_counts = C.groupBy("incident_number").count()
+add_section("crime incident numbers (information, not a check)",
+            ["silver.crime rows", "distinct incident_number", "incident numbers on more than one row"],
+            [[table_rows["silver.crime"], incident_counts.count(), incident_counts.filter("count > 1").count()]])
 
 #get list of all tables in glue, with databse and table name
 glue = boto3.client("glue")
@@ -276,7 +287,7 @@ add_section("athena query result files", ["query", "result file", "exists", "lin
 
 #get rows that wont join to curated table
 """
-Most can be done in sql, some need spark to get the
+Most can be done in sql, some need spark
 for listings: listings with no neighbourhood_key, listings with neighbourhood_key that does not match a neighbourhood_key in silver.neighbourhoods
 for crime: crime with no location, crime with location that does not match a neighbourhood_key in silver.neighbourhoods, crime with neighbourhood thats not in listings
 for neighbourhoods: neighbourhoods with no listings, neighbourhoods with no crime

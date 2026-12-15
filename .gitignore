@@ -15,5 +15,3 @@ notebooks/Fontenot*.ipynb
 
 # Raw source data (large; downloaded by loadgen)
 data/
-# SQL Output files
-jobs/sql/results/*

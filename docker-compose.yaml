@@ -205,7 +205,7 @@ services:
 
   # Verification: counts rows at every stage, reruns the Step 3 extract, checks keys and
   # joins, lists the Glue tables and Athena saved queries, and writes them all to
-  # jobs/verification_results.txt, then exits (code 1 if a check fails).
+  # jobs/verification_output/verification_results.txt, then exits (code 1 if a check fails).
   verify:
     build: spark/
     container_name: verify

@@ -101,7 +101,6 @@ CREATE TABLE IF NOT EXISTS listings
     reviews_per_month                            TEXT
 );
 
--- One incident_number can appear on several rows (one per offense).
 CREATE TABLE IF NOT EXISTS crime
 (
     incident_number     TEXT,
